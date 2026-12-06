@@ -1,0 +1,62 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isNonAnonymousUser() {
+      return request.auth != null &&
+             (!('firebase' in request.auth.token) ||
+              !('sign_in_provider' in request.auth.token.firebase) ||
+              request.auth.token.firebase.sign_in_provider != 'anonymous');
+    }
+
+    function isOwner(userId) {
+      return isNonAnonymousUser() && request.auth.uid == userId;
+    }
+
+    // Audio masters (MP3, WAV, AAC/M4A): max 25 MB, public read for Guest & Authenticated streaming
+    match /tracks/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if isOwner(userId) &&
+                      request.resource != null &&
+                      request.resource.size <= 25 * 1024 * 1024 &&
+                      request.resource.contentType.matches('audio/.*');
+      allow delete: if isOwner(userId);
+    }
+
+    // HD MP4 Music Videos: max 100 MB, public read for Guest & Authenticated streaming
+    match /videos/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if isOwner(userId) &&
+                      request.resource != null &&
+                      request.resource.size <= 100 * 1024 * 1024 &&
+                      request.resource.contentType == 'video/mp4';
+      allow delete: if isOwner(userId);
+    }
+
+    // Track covers & auto-captured video thumbnails: max 5 MB
+    match /covers/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if isOwner(userId) &&
+                      request.resource != null &&
+                      request.resource.size <= 5 * 1024 * 1024 &&
+                      request.resource.contentType.matches('image/.*');
+      allow delete: if isOwner(userId);
+    }
+
+    // Creator Channel profile avatars & 16:9 banners: max 5 MB
+    match /channels/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if isOwner(userId) &&
+                      request.resource != null &&
+                      request.resource.size <= 5 * 1024 * 1024 &&
+                      request.resource.contentType.matches('image/.*');
+      allow delete: if isOwner(userId);
+    }
+
+    // Default deny all other paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

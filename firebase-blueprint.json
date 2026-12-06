@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "CreatorProfile": {
+      "title": "CreatorProfile",
+      "description": "Public creator profile for a Nexa Music artist (no PII stored).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the creator" },
+        "username": { "type": "string", "description": "Unique creator handle (3-30 chars)" },
+        "displayName": { "type": "string", "description": "Public artist or display name" },
+        "bio": { "type": "string", "description": "Creator biography" },
+        "avatarUrl": { "type": "string", "description": "Profile avatar URL or local URI" },
+        "verified": { "type": "boolean", "description": "Admin-granted creator verification status" },
+        "followerCount": { "type": "integer", "description": "Total followers count" },
+        "strikesCount": { "type": "integer", "description": "Moderation copyright strikes count" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "username", "displayName", "verified", "followerCount", "strikesCount", "createdAt", "updatedAt"]
+    },
+    "MusicTrack": {
+      "title": "MusicTrack",
+      "description": "Original music track metadata, validation fingerprint, AI lyrics transcript, and analytics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "creatorUsername": { "type": "string", "description": "Denormalized creator username" },
+        "title": { "type": "string", "description": "Song title" },
+        "primaryArtist": { "type": "string", "description": "Primary performing artist" },
+        "featuringArtists": { "type": "string", "description": "Optional featuring artists" },
+        "description": { "type": "string", "description": "Track credits and story" },
+        "genre": { "type": "string", "description": "Music genre" },
+        "language": { "type": "string", "description": "Primary lyric language" },
+        "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "UNDER_REVIEW", "REMOVED"], "description": "Publication and moderation state" },
+        "rightsDeclared": { "type": "boolean", "description": "Creator confirmed original rights ownership" },
+        "audioSourceUri": { "type": "string", "description": "Playable audio URI or stream URL" },
+        "coverArtUri": { "type": "string", "description": "Optional cover artwork URI or URL" },
+        "audioFormat": { "type": "string", "enum": ["MP3", "WAV", "AAC", "M4A", "AI_LYRIA"], "description": "Validated binary audio format" },
+        "audioFileSizeBytes": { "type": "integer", "description": "Validated audio size in bytes (max 25MB)" },
+        "durationMs": { "type": "integer", "description": "Extracted audio duration in milliseconds" },
+        "sha256Hash": { "type": "string", "description": "64-character SHA-256 hex digest of the audio file" },
+        "lyricsTranscript": { "type": "string", "description": "Optional AI-transcribed vocals and lyrics" },
+        "aiGenerated": { "type": "boolean", "description": "Whether the audio was generated with Lyria AI" },
+        "rawPlays": { "type": "integer", "description": "Total stream starts" },
+        "validatedPlays": { "type": "integer", "description": "Verified streams >= 30 seconds" },
+        "totalListenMinutes": { "type": "number", "description": "Accumulated listening minutes" },
+        "uniqueListenerCount": { "type": "integer", "description": "Unique listener count" },
+        "likeCount": { "type": "integer", "description": "Total likes on track" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId", "creatorUsername", "title", "primaryArtist", "genre", "language",
+        "status", "rightsDeclared", "audioSourceUri", "audioFormat", "audioFileSizeBytes",
+        "durationMs", "sha256Hash", "aiGenerated", "rawPlays", "validatedPlays",
+        "totalListenMinutes", "uniqueListenerCount", "likeCount", "createdAt", "updatedAt"
+      ]
+    },
+    "UserPlaylist": {
+      "title": "UserPlaylist",
+      "description": "User-owned playlist containing an ordered list of track IDs.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "name": { "type": "string", "description": "Playlist name" },
+        "description": { "type": "string", "description": "Optional playlist description" },
+        "trackIds": { "type": "array", "description": "Bounded list of track IDs (max 200)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "name", "trackIds", "createdAt", "updatedAt"]
+    },
+    "LikedTrack": {
+      "title": "LikedTrack",
+      "description": "Record of a track liked by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "trackId": { "type": "string", "description": "Liked track document ID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "trackId", "createdAt"]
+    },
+    "RecentPlay": {
+      "title": "RecentPlay",
+      "description": "Record of a user's listening history for a specific track.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Listener UID" },
+        "trackId": { "type": "string", "description": "Played track document ID" },
+        "playCount": { "type": "integer", "description": "Raw plays by this listener" },
+        "validatedCount": { "type": "integer", "description": "Validated plays by this listener" },
+        "totalMinutes": { "type": "number", "description": "Minutes listened by this user" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "trackId", "playCount", "validatedCount", "totalMinutes", "createdAt", "updatedAt"]
+    },
+    "CreatorFollow": {
+      "title": "CreatorFollow",
+      "description": "Record of a user following a creator.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Follower UID" },
+        "creatorId": { "type": "string", "description": "Followed creator UID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "creatorId", "createdAt"]
+    },
+    "CopyrightReport": {
+      "title": "CopyrightReport",
+      "description": "DMCA or copyright violation report submitted for admin moderation.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "description": "Reporter Firebase Auth UID" },
+        "trackId": { "type": "string", "description": "Reported track ID" },
+        "trackTitle": { "type": "string", "description": "Reported track title snapshot" },
+        "trackOwnerId": { "type": "string", "description": "Owner UID of the reported track" },
+        "reason": { "type": "string", "enum": ["COPYRIGHT_INFRINGEMENT", "UNAUTHORIZED_SAMPLE", "IMPERSONATION", "OTHER"], "description": "Report category" },
+        "details": { "type": "string", "description": "Detailed claim explanation" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED", "DISMISSED"], "description": "Moderation workflow status" },
+        "adminNotes": { "type": "string", "description": "Optional resolution notes from admin" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["reporterId", "trackId", "trackTitle", "trackOwnerId", "reason", "details", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/creators/{creatorId}": {
+      "schema": { "$ref": "#/entities/CreatorProfile" },
+      "description": "Public creator profiles indexed by creator Firebase Auth UID"
+    },
+    "/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/MusicTrack" },
+      "description": "Catalog of original uploaded and AI-generated tracks"
+    },
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/UserPlaylist" },
+      "description": "User-scoped playlists"
+    },
+    "/users/{userId}/liked_tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/LikedTrack" },
+      "description": "User-scoped liked track records"
+    },
+    "/users/{userId}/recent_plays/{trackId}": {
+      "schema": { "$ref": "#/entities/RecentPlay" },
+      "description": "User-scoped recently played track records"
+    },
+    "/users/{userId}/following/{creatorId}": {
+      "schema": { "$ref": "#/entities/CreatorFollow" },
+      "description": "User-scoped followed creators"
+    },
+    "/copyright_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/CopyrightReport" },
+      "description": "Copyright and DMCA moderation queue"
+    }
+  }
+}

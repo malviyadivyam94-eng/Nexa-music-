@@ -1,0 +1,6 @@
+{
+  "name": "Nexa Music",
+  "description": "Original-music streaming and creator studio with Android audio playback, smart upload validation, AI audio transcription, AI music generation, and Firebase sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
