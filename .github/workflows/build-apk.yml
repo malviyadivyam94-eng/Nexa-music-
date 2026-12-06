@@ -24,37 +24,39 @@ jobs:
           node-version: "22"
           package-manager-cache: false
 
-      - name: Build & sync web assets (if Capacitor web project exists)
+      - name: Build web bundle & sync Capacitor assets (if package.json exists)
         run: |
           if [ -f "package.json" ]; then
             npm install --legacy-peer-deps
             npm run build
 
+            WEB_DIR=""
+            if [ -d "out" ]; then
+              WEB_DIR="out"
+            elif [ -d "dist" ]; then
+              WEB_DIR="dist"
+            fi
+
             if [ -f "app/src/main/AndroidManifest.xml" ]; then
-              # Root-level Android project: copy built web assets directly without creating a duplicate android/ folder
-              WEB_DIR=""
-              if [ -d "dist" ]; then
-                WEB_DIR="dist"
-              elif [ -d "out" ]; then
-                WEB_DIR="out"
-              fi
               mkdir -p app/src/main/assets/public
               if [ -n "$WEB_DIR" ]; then
                 rm -rf app/src/main/assets/public/*
                 cp -r "$WEB_DIR"/. app/src/main/assets/public/
               fi
-              if [ -f "capacitor.config.json" ]; then
+              if [ -f "capacitor.config.ts" ]; then
+                npx --yes tsx -e "import fs from 'node:fs'; import cfg from './capacitor.config.ts'; fs.writeFileSync('app/src/main/assets/capacitor.config.json', JSON.stringify(cfg, null, 2));"
+              elif [ -f "capacitor.config.json" ]; then
                 cp capacitor.config.json app/src/main/assets/capacitor.config.json
               fi
               if [ ! -f "app/src/main/assets/capacitor.plugins.json" ]; then
                 echo "[]" > app/src/main/assets/capacitor.plugins.json
               fi
-              echo "Synced web assets into root app/src/main/assets/"
+              echo "Synced web assets and Capacitor config into app/src/main/assets/"
             elif [ -d "android" ]; then
               npx cap sync android
             fi
           else
-            echo "Native Kotlin/Jetpack Compose Android project detected at repository root (no package.json); skipping web/Capacitor asset sync."
+            echo "Pure native Kotlin/Jetpack Compose Android project at repository root (no package.json); skipping web asset sync."
           fi
 
       - name: Set up JDK 21 (Temurin)
@@ -63,13 +65,12 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Gradle 9.3.1
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "9.3.1"
           cache-provider: basic
 
-      - name: Ensure Android SDK Platform 36.1 & Licenses
+      - name: Ensure Android SDK Licenses & Platform 36
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
@@ -77,7 +78,7 @@ jobs:
           SDKMANAGER="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
           if [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ]; then
             (set +o pipefail; yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1) || true
-            "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "platforms;android-36.1" "build-tools;36.0.0" "platform-tools" || true
+            "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools" || true
           fi
 
       - name: Restore debug signing keystore & env defaults
@@ -109,14 +110,7 @@ jobs:
 
       - name: Verify required AndroidManifest permissions
         run: |
-          if [ -f "app/src/main/AndroidManifest.xml" ]; then
-            MANIFEST="app/src/main/AndroidManifest.xml"
-          elif [ -f "android/app/src/main/AndroidManifest.xml" ]; then
-            MANIFEST="android/app/src/main/AndroidManifest.xml"
-          else
-            echo "::error::AndroidManifest.xml not found."
-            exit 1
-          fi
+          MANIFEST="app/src/main/AndroidManifest.xml"
           for PERM in "android.permission.INTERNET" "android.permission.WAKE_LOCK" "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"; do
             if ! grep -q "$PERM" "$MANIFEST"; then
               echo "::error::Missing required permission $PERM in $MANIFEST"
@@ -127,22 +121,14 @@ jobs:
 
       - name: Build NEXA MUSIC Debug APK
         run: |
-          if [ -f "gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
-            chmod +x gradlew
-            ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
-          elif [ -f "android/gradlew" ]; then
-            cd android
-            chmod +x gradlew
-            ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace
-          else
-            gradle :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
-          fi
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Upload NEXA MUSIC APK Artifact
         uses: actions/upload-artifact@v7
         with:
           name: NEXA-MUSIC-APK
-          path: "**/build/outputs/apk/debug/app-debug.apk"
+          path: app/build/outputs/apk/debug/app-debug.apk
           archive: false
           if-no-files-found: error
           retention-days: 30
